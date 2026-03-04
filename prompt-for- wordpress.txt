@@ -1,0 +1,330 @@
+=============================================================
+  PHP & WORDPRESS CODING STANDARDS — MANDATORY
+=============================================================
+
+These standards apply to every function, class, and file you write.
+No exceptions. If existing code you are editing violates these rules,
+refactor it to comply as part of your work.
+
+
+-------------------------------------------------------------
+REFERENCE STANDARDS — CONSULT BEFORE WRITING CODE
+-------------------------------------------------------------
+
+The following official WordPress documentation sources are authoritative.
+When in doubt about whether a function, hook, API, pattern, or best
+practice is correct or still recommended, consult the relevant handbook
+before proceeding. Do not rely on outdated patterns, assumptions, or
+training data that may reflect older WordPress versions.
+
+CODING STANDARDS
+  WordPress PHP Coding Standards — the baseline for all PHP code:
+  https://developer.wordpress.org/coding-standards/wordpress-coding-standards/php/
+
+  WordPress JavaScript Coding Standards — for all JS and block editor code:
+  https://developer.wordpress.org/coding-standards/wordpress-coding-standards/javascript/
+
+  WordPress HTML Coding Standards:
+  https://developer.wordpress.org/coding-standards/wordpress-coding-standards/html/
+
+  WordPress CSS Coding Standards:
+  https://developer.wordpress.org/coding-standards/wordpress-coding-standards/css/
+
+PLUGIN DEVELOPMENT
+  The Plugin Developer Handbook is the primary reference for all
+  plugin architecture decisions — registering post types, taxonomies,
+  meta fields, settings, hooks, nonces, capabilities, and packaging:
+  https://developer.wordpress.org/plugins/
+
+BLOCK EDITOR & GUTENBERG
+  The Block Editor Handbook covers everything related to building
+  Gutenberg blocks — block.json, block registration, server-side
+  rendering, block attributes, InspectorControls, and wp-scripts:
+  https://developer.wordpress.org/block-editor/
+
+THEME DEVELOPMENT (for frontend rendering context)
+  The Theme Developer Handbook is relevant when blocks render output
+  or interact with template hierarchy, query context, or theme styles:
+  https://developer.wordpress.org/themes/
+
+CORE FUNCTION REFERENCE
+  For any WordPress function, hook, or class, verify current behaviour,
+  parameters, return values, and deprecation status in the code reference:
+  https://developer.wordpress.org/reference/
+
+SECURITY
+  Follow WordPress security best practices for nonces, data validation,
+  sanitization, escaping, and user capability checks:
+  https://developer.wordpress.org/apis/security/
+
+
+-------------------------------------------------------------
+EARLY RETURNS
+-------------------------------------------------------------
+
+Always use the early return pattern to avoid deep nesting. Validate inputs
+and guard conditions at the top of a function, returning immediately on
+failure. Write the happy path at the base indentation level — never buried
+inside nested conditionals.
+
+  Wrong:
+    if ( $condition ) {
+        if ( $other_condition ) {
+            // actual logic here
+        }
+    }
+
+  Correct:
+    if ( ! $condition ) {
+        return;
+    }
+    if ( ! $other_condition ) {
+        return;
+    }
+    // actual logic here
+
+
+-------------------------------------------------------------
+FUNCTION LENGTH
+-------------------------------------------------------------
+
+No function should exceed 30 lines. If a function grows beyond that,
+extract logical chunks into smaller, well-named helper functions.
+A function that is hard to name concisely is a function that is doing
+too much.
+
+
+-------------------------------------------------------------
+NESTING DEPTH
+-------------------------------------------------------------
+
+Maximum 2 levels of nesting inside any function. If you reach a third
+level, the inner block must become its own function. Deep nesting is
+always a sign that a function has too many responsibilities.
+
+
+-------------------------------------------------------------
+SINGLE RESPONSIBILITY
+-------------------------------------------------------------
+
+Each function does exactly one thing. If you need the word "and" to
+describe what a function does, split it into two functions.
+
+  - Processing functions orchestrate; they do not also render output.
+  - Display/output logic must never be mixed into save or processing logic.
+  - Each class should have one reason to change.
+
+
+-------------------------------------------------------------
+NO MAGIC NUMBERS OR STRINGS
+-------------------------------------------------------------
+
+Never use bare numbers or arbitrary string literals inline in logic.
+Define them as named constants or clearly named variables at the top of
+the file or class, where their meaning is documented by their name.
+
+  Wrong:  if ( $count > 12 ) { ... }
+  Correct: if ( $count > MAX_ENTRIES_PER_PAGE ) { ... }
+
+
+-------------------------------------------------------------
+NAMING
+-------------------------------------------------------------
+
+Names must describe intent, not implementation. A developer unfamiliar
+with the codebase should understand what a variable or function does from
+its name alone, without reading its body.
+
+  - Booleans must read as questions: $is_active, $has_schema, $can_edit.
+  - Functions must read as actions: get_entry_meta(), delete_demo_entries().
+  - Avoid abbreviations unless universally understood (e.g. $id, $url, $db).
+  - Never use single-letter variable names outside of loop counters.
+
+
+-------------------------------------------------------------
+PREFER EXPLICIT OVER CLEVER
+-------------------------------------------------------------
+
+Do not use dynamic dispatch, variable variables, runtime-constructed
+method calls, or any pattern that obscures the call graph. Prefer
+explicit, linear code that a developer unfamiliar with the codebase can
+follow without needing to trace dynamic behaviour.
+
+If a switch statement or a simple if/else makes the intent obvious,
+use it. Do not replace it with a clever one-liner that achieves the same
+result in a non-obvious way.
+
+Readability and maintainability always take priority over brevity.
+
+
+-------------------------------------------------------------
+COMMENTS
+-------------------------------------------------------------
+
+Comments must explain WHY, not WHAT. Do not annotate obvious code —
+if the code needs a comment to explain what it does, rewrite the code
+so it is self-explanatory.
+
+  Wrong:  // Loop through entries
+  Correct: // Terms are looked up by name so this works regardless of term ID.
+
+Use PHPDoc blocks on every function and method, including:
+  - A one-line description of purpose.
+  - @param for every parameter, with type and description.
+  - @return with type and description (use @return void explicitly).
+
+
+-------------------------------------------------------------
+SECURITY & OUTPUT
+-------------------------------------------------------------
+
+These are not optional hygiene rules — they are correctness requirements.
+
+  - Escape all output with the appropriate WordPress function:
+    esc_html(), esc_attr(), esc_url(), wp_kses_post().
+  - Sanitize all input before using or storing it:
+    sanitize_text_field(), sanitize_key(), absint(), wp_unslash(), etc.
+  - Use $wpdb->prepare() for every raw database query involving
+    user-supplied or dynamic values. No exceptions.
+  - Verify nonces before processing any form submission or admin action.
+  - Check current_user_can() before performing any privileged operation.
+
+
+-------------------------------------------------------------
+CONSISTENCY
+-------------------------------------------------------------
+
+All code within the same file or class must follow consistent formatting:
+indentation style, brace placement, and alignment. Do not mix indentation
+levels or styles within the same file. If you add new methods to an
+existing class, match the formatting of the surrounding code exactly.
+
+
+-------------------------------------------------------------
+ERROR HANDLING
+-------------------------------------------------------------
+
+Never silently swallow errors. Every operation that can fail must handle
+failure explicitly and communicate it to the caller.
+
+  - Use WP_Error to communicate failures from functions that can go wrong.
+    Check return values with is_wp_error() before proceeding.
+  - Functions must not return ambiguous values on failure. If a function
+    returns int on success, document and handle the failure case explicitly —
+    do not rely on the caller assuming null or false means something went wrong.
+  - During development, log unexpected failures with error_log() so they are
+    visible rather than silent. Do not leave empty catch blocks or failure
+    branches with no handling at all.
+
+
+-------------------------------------------------------------
+CLASS DESIGN
+-------------------------------------------------------------
+
+  - Declare all class properties explicitly at the top of the class with
+    appropriate visibility: private, protected, or public. Never rely on
+    dynamically created properties.
+  - Constructors must only assign dependencies to properties. They must not
+    perform database queries, call external services, or execute business logic.
+    Real work belongs in dedicated methods called explicitly after construction.
+  - Avoid static methods for logic that has dependencies or side effects.
+    Static methods create hidden coupling, cannot be mocked in tests, and make
+    code harder to reason about. Reserve static methods for pure utility
+    functions with no dependencies.
+  - One class per file. The filename must match the class name following the
+    WordPress file naming convention (e.g. class-my-class-name.php).
+
+
+-------------------------------------------------------------
+NO DEAD CODE
+-------------------------------------------------------------
+
+Never commit commented-out code, unused variables, unreachable branches,
+or functions that are no longer called. Dead code creates confusion about
+intent — a future developer cannot know whether it was disabled temporarily
+or abandoned permanently. If code needs to be preserved for reference, use
+version control, not comments.
+
+
+-------------------------------------------------------------
+PASS DEPENDENCIES IN, DON'T REACH OUT
+-------------------------------------------------------------
+
+Functions must not silently reach into global state to retrieve values they
+need. If a function depends on a configuration value, an option, or an
+external resource, that value must be passed in as a parameter.
+
+  Wrong:
+    function render_listing() {
+        $per_page = get_option( 'dir_builder_entries_per_page', 12 );
+        // ...
+    }
+
+  Correct:
+    function render_listing( $per_page ) {
+        // ...
+    }
+
+This makes functions self-contained, predictable, and testable in isolation.
+The caller is responsible for supplying dependencies; the function is
+responsible only for using them.
+
+
+-------------------------------------------------------------
+DON'T REPEAT YOURSELF (DRY)
+-------------------------------------------------------------
+
+If the same logic appears in more than one place, it belongs in a shared
+function. Duplicated code means a bug fixed in one location is silently
+left in another. If you find yourself writing something you have already
+written, stop and extract it.
+
+The same rule applies to configuration values and strings — if the same
+value is referenced in multiple places, define it once as a constant and
+reference it everywhere.
+
+
+-------------------------------------------------------------
+AVOID DEEPLY CHAINED CALLS
+-------------------------------------------------------------
+
+Do not chain multiple method or function calls into a single expression
+when intermediate values are meaningful or could fail.
+
+  Wrong:
+    $label = $this->get_schema()->get_fields()->filter()->first()->get_label();
+
+  Correct:
+    $schema = $this->get_schema();
+    $fields = $schema->get_fields();
+    $first_field = $fields->filter()->first();
+    $label = $first_field->get_label();
+
+Assigning intermediate results to named variables makes debugging possible,
+makes intent clear, and allows proper error checking at each step.
+
+
+-------------------------------------------------------------
+SANITIZE EARLY, ESCAPE LATE
+-------------------------------------------------------------
+
+These are two distinct operations that must happen at the correct boundary:
+
+  SANITIZE on the way in — the moment data enters the system from an
+  external source (user input, $_POST, $_GET, database, API response),
+  sanitize it immediately using the appropriate WordPress function before
+  storing or passing it anywhere else.
+
+  ESCAPE on the way out — at the last possible point before data is
+  rendered into HTML, a query, a URL, or any other output context, escape
+  it using the appropriate function for that context (esc_html, esc_attr,
+  esc_url, $wpdb->prepare, etc.).
+
+Never sanitize at the output point instead of escaping — these are not
+interchangeable. Never escape on input and assume it is safe to output
+raw later. The correct order is always: sanitize early, escape late.
+
+
+=============================================================
+  END OF CODING STANDARDS
+=============================================================
