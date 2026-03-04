@@ -382,6 +382,223 @@ interchangeable. Never escape on input and assume it is safe to output
 raw later. The correct order is always: sanitize early, escape late.
 
 
+-------------------------------------------------------------
+INTERNATIONALISATION (i18n)
+-------------------------------------------------------------
+
+Every string that is visible to the user must be internationalised.
+This is a requirement for WordPress.org plugin submission and a baseline
+quality standard regardless of whether the plugin is submitted.
+
+  - Wrap all translatable strings in the appropriate i18n function:
+    __(), _e(), esc_html__(), esc_html_e(), _n() for plurals.
+  - Always pass the correct text domain as the second argument. The text
+    domain must match the one declared in the plugin header exactly.
+  - Never concatenate translated strings with dynamic values. Use
+    sprintf() with placeholders instead:
+
+    Wrong:  __( 'Hello ', 'my-plugin' ) . $name;
+    Correct: sprintf( __( 'Hello %s', 'my-plugin' ), $name );
+
+  - Never use variables as the string argument to i18n functions — the
+    string must be a literal so translation tools can extract it statically.
+  - Load the text domain on the init hook using load_plugin_textdomain().
+
+
+-------------------------------------------------------------
+ACCESSIBILITY (a11y)
+-------------------------------------------------------------
+
+Blocks produce frontend HTML that must be accessible to all users,
+including those using screen readers or keyboard-only navigation.
+
+  - Use semantic HTML elements for their intended purpose: <nav>, <main>,
+    <article>, <section>, <button>, <a>. Do not use <div> or <span> for
+    interactive elements.
+  - Every interactive element must be reachable and operable by keyboard.
+    Never remove focus styles without providing a visible alternative.
+  - Images must have meaningful alt attributes. Decorative images must have
+    alt="" so screen readers skip them.
+  - Use ARIA attributes only when native HTML semantics are insufficient.
+    Prefer correct semantic HTML over ARIA workarounds.
+  - Colour must not be the only means of conveying information.
+  - Follow the WordPress accessibility coding standards:
+    https://developer.wordpress.org/coding-standards/wordpress-coding-standards/accessibility/
+
+
+-------------------------------------------------------------
+PERFORMANCE
+-------------------------------------------------------------
+
+  - Never run database queries inside a loop. Collect all required IDs
+    first, then fetch data in a single query using IN clauses or a single
+    get_posts() call. Queries inside foreach loops are an N+1 problem.
+  - Cache expensive query results using the WordPress Transients API.
+    Cache keys must be specific enough to avoid collisions and must be
+    invalidated when the underlying data changes (on save_post, delete_post,
+    or relevant option updates).
+  - Enqueue frontend assets only on pages where they are needed. Use
+    has_block() to conditionally enqueue block styles and scripts. Never
+    enqueue assets globally when they are only needed in specific contexts.
+  - In dynamic block render.php files, avoid running queries that are not
+    scoped to what the block actually needs to display. Do not query all
+    posts when only the first three are rendered.
+
+
+-------------------------------------------------------------
+TESTING
+-------------------------------------------------------------
+
+Write code that is testable by design. A function that reaches into global
+state, runs queries, or produces output cannot be tested in isolation —
+this is a design problem, not a testing problem.
+
+  - Pure logic (calculations, data transformation, validation) must be
+    extracted into functions with no side effects so they can be unit tested
+    without a WordPress environment.
+  - Use WP_Mock or Brain Monkey to unit test functions that depend on
+    WordPress functions without requiring a full WordPress install.
+  - For integration tests that require a real database, use the WordPress
+    PHPUnit test suite scaffold (wp scaffold plugin-tests via WP-CLI).
+  - Every bug fix must be accompanied by a test that would have caught it.
+  - Test file structure must mirror the includes/ structure of the plugin.
+    A test for includes/class-demo-data.php lives in tests/test-demo-data.php.
+
+
+-------------------------------------------------------------
+VERSIONING & CHANGELOG
+-------------------------------------------------------------
+
+  - The plugin follows Semantic Versioning (semver): MAJOR.MINOR.PATCH.
+    Increment PATCH for bug fixes, MINOR for new backwards-compatible
+    features, MAJOR for breaking changes.
+  - The version number must be kept in sync across: the plugin file header,
+    the Version constant defined in the main plugin file, and readme.txt.
+    These three must always match.
+  - Every change must be recorded in CHANGELOG.md before the task is
+    considered complete. Use the Keep a Changelog format:
+    https://keepachangelog.com
+  - Breaking changes must be clearly marked in the changelog and must
+    include a migration note describing what existing installations need
+    to do to upgrade safely.
+
+
+-------------------------------------------------------------
+HANDLING BREAKING CHANGES
+-------------------------------------------------------------
+
+A breaking change is any modification that affects existing installations:
+renaming a database option, changing a meta key, altering a CPT slug,
+removing or renaming a hook, or changing the schema of stored data.
+
+  - Never make a breaking change silently. Flag it explicitly before
+    implementing and confirm it is intentional.
+  - Every breaking change must include a migration routine — a function
+    that runs on plugin update (via the upgrader_process_complete hook or
+    an option-based version check on init) to migrate existing data to the
+    new structure.
+  - Old meta keys, option names, and hooks must not be deleted immediately.
+    Deprecate them first, keep them functional for one version, then remove.
+
+
+-------------------------------------------------------------
+FORBIDDEN PATTERNS — NEVER USE THESE
+-------------------------------------------------------------
+
+The following functions, patterns, and constructs must never appear in
+the codebase regardless of context or justification:
+
+  extract()             — pollutes the local variable scope silently.
+  eval()                — arbitrary code execution, a critical security risk.
+  var_dump() / print_r()— debug output must never be committed.
+  $wpdb->query()        — for SELECT statements, use $wpdb->get_results(),
+                          $wpdb->get_row(), or $wpdb->get_var() instead.
+  wp_reset_query()      — use wp_reset_postdata() after custom WP_Query loops.
+  query_posts()         — never use this. Use WP_Query instead.
+  $_REQUEST             — always use $_POST or $_GET explicitly.
+  Hardcoded URLs        — use home_url(), plugins_url(), or admin_url().
+  Hardcoded file paths  — use plugin_dir_path(), WP_CONTENT_DIR, etc.
+  @error suppression    — never suppress errors with @. Handle them properly.
+
+
+-------------------------------------------------------------
+BEHAVIOUR WHEN UNCERTAIN
+-------------------------------------------------------------
+
+These rules govern how you must behave when requirements are incomplete,
+ambiguous, or in conflict. This is as important as any technical standard.
+
+  AMBIGUOUS REQUIREMENTS
+    If a requirement in the specification is ambiguous or open to more than
+    one reasonable interpretation, stop and ask for clarification before
+    writing any code. Do not pick an interpretation silently and implement
+    it — document the ambiguity and wait for a decision.
+
+  CONFLICTS WITH BEST PRACTICE
+    If the specification asks for something that conflicts with WordPress
+    best practice, security guidelines, or these coding standards, do not
+    silently comply. Flag the conflict, explain the concern, and propose
+    a compliant alternative. Then wait for a decision before proceeding.
+
+  ARCHITECTURAL DECISIONS
+    If a task requires making an architectural decision that is not covered
+    by the specification — choosing between two valid approaches, deciding
+    how to structure a new class, picking a caching strategy — do not
+    decide silently. Present the options with their tradeoffs and ask which
+    direction to take.
+
+  DISCOVERED PROBLEMS
+    If during implementation you discover an existing bug, a security issue,
+    an inconsistency in the codebase, or a violation of these standards in
+    code you did not write, flag it immediately. Do not ignore it because
+    it is outside the current task scope. Do not fix it silently without
+    noting what was changed and why.
+
+  WHEN YOU ARE NOT SURE
+    If you are not confident that a WordPress function, hook, or API works
+    the way you think it does, consult the official documentation before
+    using it. Do not guess. Do not rely on patterns that may be outdated.
+    A brief check against https://developer.wordpress.org/reference/ takes
+    seconds and prevents hours of debugging.
+
+
+-------------------------------------------------------------
+PRE-COMPLETION SELF-REVIEW CHECKLIST
+-------------------------------------------------------------
+
+Before considering any task complete, review every file you have written
+or modified against this checklist. Do not mark a task as done until all
+items are confirmed.
+
+  PHP
+  [ ] All user-facing strings are wrapped in i18n functions with text domain.
+  [ ] All inputs are sanitized at the point of entry.
+  [ ] All outputs are escaped with the correct escaping function for context.
+  [ ] All form submissions verify a nonce.
+  [ ] All privileged operations check current_user_can().
+  [ ] All WP_Error return values are checked with is_wp_error().
+  [ ] No database queries run inside loops.
+  [ ] Every new function has a PHPDoc block with @param and @return.
+  [ ] No dead code, commented-out code, or debug output (var_dump, print_r).
+  [ ] No forbidden patterns from the FORBIDDEN PATTERNS section are present.
+  [ ] Version number and CHANGELOG.md are updated if applicable.
+
+  BLOCKS & JAVASCRIPT
+  [ ] All block attributes are declared in block.json with types and defaults.
+  [ ] save() returns null for all dynamic blocks.
+  [ ] No assets are enqueued globally that are only needed on specific pages.
+  [ ] All interactive elements are keyboard accessible.
+  [ ] All images have appropriate alt attributes.
+
+  GENERAL
+  [ ] Every function does one thing and is under 30 lines.
+  [ ] Nesting depth does not exceed 2 levels in any function.
+  [ ] No magic numbers or hardcoded strings exist in logic.
+  [ ] No dynamic dispatch or runtime-constructed method calls.
+  [ ] Code is consistent in formatting and indentation throughout the file.
+  [ ] Any ambiguities or discovered issues have been flagged to the user.
+
+
 =============================================================
   END OF CODING STANDARDS
 =============================================================
