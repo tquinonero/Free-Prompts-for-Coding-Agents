@@ -305,6 +305,63 @@ makes intent clear, and allows proper error checking at each step.
 
 
 -------------------------------------------------------------
+JAVASCRIPT & GUTENBERG BLOCKS
+-------------------------------------------------------------
+
+TOOLCHAIN
+  All block JavaScript must be built using @wordpress/scripts (wp-scripts).
+  Do not configure a custom webpack setup unless wp-scripts cannot support
+  the requirement — always try the standard toolchain first.
+  Entry points, output paths, and asset dependencies must follow the
+  wp-scripts conventions so WordPress can manage script registration and
+  versioning automatically via the generated .asset.php file.
+
+BLOCK REGISTRATION
+  Every block must be defined in a block.json file. block.json is the
+  single source of truth for the block name, title, category, attributes,
+  supports, and script handles. Do not hardcode these values in PHP or JS.
+  Register blocks server-side using register_block_type() pointing at the
+  block.json directory — never register attributes or metadata separately
+  in PHP that are already declared in block.json.
+
+DYNAMIC BLOCKS
+  All blocks in this project are dynamic (server-side rendered). The save()
+  function must return null. All output is produced by the render.php file.
+  Never attempt to encode rendered HTML into the save() function for
+  dynamic blocks — this creates unnecessary conflicts on block validation.
+
+ATTRIBUTES
+  Declare every attribute in block.json with an explicit type and a default
+  value. Do not access attributes that are not declared. Attribute names
+  must be camelCase and descriptive — never single-letter or abbreviated.
+
+COMPONENTS & HOOKS
+  Use components and hooks from @wordpress/components, @wordpress/block-editor,
+  and @wordpress/element. Do not import React directly — use the wp.element
+  abstraction so the block editor controls the React version.
+  Prefer built-in inspector controls (InspectorControls, PanelBody,
+  ToggleControl, SelectControl, etc.) over custom-built equivalents.
+
+JAVASCRIPT CODE STYLE
+  Follow the WordPress JavaScript Coding Standards:
+  https://developer.wordpress.org/coding-standards/wordpress-coding-standards/javascript/
+  Use const by default, let when reassignment is required, never var.
+  Use arrow functions for callbacks. Keep functions short and single-purpose
+  — the same 30-line and single-responsibility rules that apply to PHP
+  apply equally to JavaScript.
+  Avoid inline styles in JSX — use CSS classes and the block's stylesheet.
+
+ENQUEUING
+  Frontend and editor stylesheets must be declared in block.json under
+  the editorStyle and style keys respectively. Do not register or enqueue
+  block assets manually in PHP when block.json can handle it.
+
+REFERENCE
+  Consult the Block Editor Handbook for all block development decisions:
+  https://developer.wordpress.org/block-editor/
+
+
+-------------------------------------------------------------
 SANITIZE EARLY, ESCAPE LATE
 -------------------------------------------------------------
 
